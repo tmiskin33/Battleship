@@ -19,11 +19,13 @@ Download or clone this repository and open `index.html` in any modern browser.
 - Ships can't overlap or go off the board
 - One shot per turn; a ship is named only when it is sunk
 
+Every shot is animated in the shooting team's colors: a splash for a miss, a blast for a hit, and a bigger blast along the whole ship when it sinks. After the device is passed, the other player sees the same shot replay on their own fleet. If your device is set to reduce motion, squares just fade into their result.
+
 ## Files
 
 - `index.html`: page layout (team picker, cover screen, game screen)
 - `style.css`: styles and team-color theming
-- `script.js`: teams, ship placement, turns, and win check
+- `script.js`: teams, ship placement, turns, shot animations, and win check
 - `plan.md`: goals and scope
 - `ROADMAP.md`: milestones and progress
 

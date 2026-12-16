@@ -370,3 +370,175 @@ button:focus-visible {
   outline: 3px solid #e8a317;
   outline-offset: 2px;
 }
+
+/* ---------- Shot animations ----------
+   Lengths match FX_TIME in script.js: miss 550ms, hit 750ms, sunk 1000ms. */
+
+/* Keep sparks at the board's edge from making the page scroll sideways */
+#game {
+  overflow-x: clip;
+}
+
+/* While a square explodes, let the blast spill over its neighbors */
+.cell.exploding {
+  position: relative;
+  overflow: visible;
+  z-index: 2;
+}
+
+.fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  container-type: size; /* lets the pieces size themselves from the square (cqw / cqh) */
+}
+
+.fx > span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+/* Hit and sunk: white flash, fireball, team-colored sparks, smoke */
+.fx-flash {
+  width: 100cqw;
+  height: 100cqh;
+  margin: -50cqh 0 0 -50cqw;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0.8) 40%, rgba(255, 255, 255, 0) 70%);
+  animation: fx-flash 250ms ease-out;
+}
+
+.fx-fire {
+  width: 120cqw;
+  height: 120cqh;
+  margin: -60cqh 0 0 -60cqw;
+  background: radial-gradient(circle, #fff6c2 0%, #ffc23a 30%, #ff6a1f 58%, rgba(210, 58, 47, 0) 72%);
+  animation: fx-fire 550ms ease-out;
+}
+
+.fx-spark {
+  width: 26cqw;
+  height: 26cqw;
+  margin: -13cqw 0 0 -13cqw;
+  background: var(--blast-1);
+  box-shadow: 0 0 0 2px #ffffff; /* keeps dark or blue team colors visible on the water */
+  animation: fx-spark 650ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.fx-spark.alt {
+  background: var(--blast-2);
+}
+
+.fx-smoke {
+  width: 90cqw;
+  height: 90cqh;
+  margin: -45cqh 0 0 -45cqw;
+  background: radial-gradient(circle, rgba(70, 70, 70, 0.65) 0%, rgba(70, 70, 70, 0) 70%);
+  animation: fx-smoke 500ms ease-out 250ms;
+}
+
+/* Sinking shots: a bigger blast that runs a little longer */
+.fx-sunk .fx-fire {
+  width: 170cqw;
+  height: 170cqh;
+  margin: -85cqh 0 0 -85cqw;
+  animation-duration: 700ms;
+}
+
+.fx-sunk .fx-spark {
+  animation-duration: 800ms;
+}
+
+.fx-sunk .fx-smoke {
+  width: 140cqw;
+  height: 140cqh;
+  margin: -70cqh 0 0 -70cqw;
+  animation-duration: 650ms;
+  animation-delay: 350ms;
+}
+
+/* Miss: a splash ring and droplets */
+.fx-ring {
+  width: 100cqw;
+  height: 100cqh;
+  margin: -50cqh 0 0 -50cqw;
+  border: 3px solid #ffffff;
+  animation: fx-ring 550ms ease-out;
+}
+
+.fx-drop {
+  width: 14cqw;
+  height: 14cqw;
+  margin: -7cqw 0 0 -7cqw;
+  background: #cfe8ff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+  animation: fx-drop 550ms ease-out;
+}
+
+@keyframes fx-flash {
+  from { opacity: 1; transform: scale(0.2); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+
+@keyframes fx-fire {
+  0% { opacity: 1; transform: scale(0.3); }
+  45% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+
+@keyframes fx-spark {
+  0% { opacity: 1; transform: rotate(var(--angle)) translateY(0) scale(1); }
+  70% { opacity: 1; transform: rotate(var(--angle)) translateY(calc(var(--dist) * -0.9)) scale(0.85); }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateY(calc(var(--dist) * -1)) scale(0.4); }
+}
+
+@keyframes fx-smoke {
+  from { opacity: 0.9; transform: translateY(0) scale(0.6); }
+  to { opacity: 0; transform: translateY(-30cqh) scale(1.6); }
+}
+
+@keyframes fx-ring {
+  from { opacity: 1; transform: scale(0.2); }
+  to { opacity: 0; transform: scale(1.9); }
+}
+
+@keyframes fx-drop {
+  0% { opacity: 1; transform: translate(0, 0); }
+  50% { opacity: 1; transform: translate(calc(var(--dx) * 0.6), calc(var(--rise) * -1)); }
+  100% { opacity: 0; transform: translate(var(--dx), -5cqh); }
+}
+
+/* A quick board shake when a ship sinks */
+.board.shake {
+  animation: fx-shake 350ms ease-in-out;
+}
+
+@keyframes fx-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 2px); }
+  40% { transform: translate(5px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(3px, 1px); }
+}
+
+/* Less motion: no sparks or shake, the square just fades into its result */
+@media (prefers-reduced-motion: reduce) {
+  .fx {
+    display: none;
+  }
+
+  .cell.exploding {
+    animation: fx-reveal 400ms ease-out;
+  }
+
+  .board.shake {
+    animation: none;
+  }
+}
+
+@keyframes fx-reveal {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
