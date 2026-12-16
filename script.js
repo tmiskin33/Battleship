@@ -159,6 +159,7 @@ function makePlayer(number, team) {
     })),
     received: emptyGrid(), // shots fired at this player: null, "miss" or "hit"
     lastIncoming: null, // report of the opponent's last shot, shown at the start of this player's turn
+    lastShot: null, // the opponent's last shot, replayed as an animation at the start of this player's turn
   };
 }
 
@@ -535,6 +536,87 @@ function render() {
   statusEl.textContent = `${enemy.name} ships left: ${shipsLeft(enemy)} · Your ships left: ${shipsLeft(me)}`;
 }
 
+// ---------- Shot animations ----------
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+// How long each animation runs, in milliseconds (kept in step with style.css).
+const FX_TIME = { miss: 550, hit: 750, sunk: 1000 };
+const CALM_TIME = 400; // the plain fade used when the device asks for less motion
+const SINK_STAGGER = 80; // delay between blasts along a sinking ship
+
+function cellAt(boardEl, r, c) {
+  return boardEl.children[r * SIZE + c];
+}
+
+// One burst on one square. kind is "miss", "hit" or "sunk"; team is the shooter's team.
+function burst(boardEl, r, c, kind, team) {
+  const cell = cellAt(boardEl, r, c);
+  if (!cell) return;
+  const fx = document.createElement("span");
+  fx.className = `fx fx-${kind}`;
+  fx.setAttribute("aria-hidden", "true");
+  fx.style.setProperty("--blast-1", team.primary);
+  fx.style.setProperty("--blast-2", team.secondary);
+
+  const add = (className, props = {}) => {
+    const piece = document.createElement("span");
+    piece.className = className;
+    for (const [name, value] of Object.entries(props)) piece.style.setProperty(name, value);
+    fx.appendChild(piece);
+  };
+
+  if (kind === "miss") {
+    add("fx-ring");
+    for (let i = 0; i < 5; i++) add("fx-drop", { "--dx": `${(i - 2) * 70}cqw`, "--rise": `${70 + (i % 2) * 30}cqh` });
+  } else {
+    add("fx-flash");
+    add("fx-fire");
+    const sparks = kind === "sunk" ? 12 : 8;
+    for (let i = 0; i < sparks; i++) {
+      add(i % 2 ? "fx-spark alt" : "fx-spark", {
+        "--angle": `${(360 / sparks) * i + Math.random() * 20 - 10}deg`,
+        "--dist": `${(kind === "sunk" ? 160 : 120) + Math.random() * 40}cqw`,
+      });
+    }
+    add("fx-smoke");
+  }
+
+  cell.classList.add("exploding");
+  cell.appendChild(fx);
+  const time = reduceMotion.matches ? CALM_TIME : FX_TIME[kind];
+  setTimeout(() => {
+    fx.remove();
+    cell.classList.remove("exploding");
+  }, time + 50);
+}
+
+// Play a shot's animation on a board. A sinking shot blasts every square of the ship,
+// spreading out from the square that was hit, then shakes the board.
+// Returns how long it takes, so the game can wait for it to finish.
+function playShot(boardEl, shot) {
+  if (reduceMotion.matches) {
+    burst(boardEl, shot.r, shot.c, shot.result, shot.team);
+    return CALM_TIME;
+  }
+  const squares = shot.result === "sunk"
+    ? [...shot.cells].sort((a, b) =>
+        Math.abs(a[0] - shot.r) + Math.abs(a[1] - shot.c) - (Math.abs(b[0] - shot.r) + Math.abs(b[1] - shot.c)))
+    : [[shot.r, shot.c]];
+  squares.forEach(([r, c], i) => {
+    setTimeout(() => burst(boardEl, r, c, shot.result, shot.team), i * SINK_STAGGER);
+  });
+  const lastStart = (squares.length - 1) * SINK_STAGGER;
+  if (shot.result === "sunk") {
+    setTimeout(() => {
+      boardEl.classList.remove("shake");
+      void boardEl.offsetWidth; // restart the shake if it is already running
+      boardEl.classList.add("shake");
+      setTimeout(() => boardEl.classList.remove("shake"), 400);
+    }, lastStart + 150);
+  }
+  return lastStart + FX_TIME[shot.result];
+}
+
 // ---------- Turn flow ----------
 
 // mode "place": hand over to place ships. mode "battle": hand over to take a shot.
@@ -563,6 +645,11 @@ function startTurn() {
     ? `${me.lastIncoming} Your turn to fire.`
     : `Fire at ${possessive(enemy.name)} fleet.`;
   render();
+
+  // Replay the opponent's last shot on this player's own fleet, once.
+  const shot = me.lastShot;
+  me.lastShot = null;
+  if (shot) setTimeout(() => playShot(ownBoardEl, shot), 300);
 }
 
 function fire(r, c) {
@@ -572,6 +659,7 @@ function fire(r, c) {
   if (phase !== "aim" || enemy.received[r][c] !== null) return;
 
   const shipIndex = enemy.grid[r][c];
+  const shot = { r, c, result: "miss", team: me.team, cells: null };
   if (shipIndex === null) {
     enemy.received[r][c] = "miss";
     messageEl.textContent = "Miss.";
@@ -580,7 +668,9 @@ function fire(r, c) {
     const ship = enemy.fleet[shipIndex];
     ship.hits++;
     enemy.received[r][c] = "hit";
-    if (ship.hits === ship.length) {
+    shot.result = ship.hits === ship.length ? "sunk" : "hit";
+    shot.cells = ship.cells;
+    if (shot.result === "sunk") {
       messageEl.textContent = `${me.name} sinks ${possessive(enemy.name)} ${ship.name}!`;
       enemy.lastIncoming = `${me.name} sank your ${ship.name}!`;
     } else {
@@ -589,18 +679,26 @@ function fire(r, c) {
     }
   }
 
+  enemy.lastShot = shot;
+
   if (shipsLeft(enemy) === 0) {
     phase = "over";
-    turnTitleEl.textContent = `🏆 ${me.team.school} ${me.team.nickname} win!`;
-    messageEl.textContent = `All of ${possessive(enemy.name)} ships are sunk. Refresh the page to play again.`;
     render();
+    // Let the final blast play before announcing the winner.
+    setTimeout(() => {
+      turnTitleEl.textContent = `🏆 ${me.team.school} ${me.team.nickname} win!`;
+      messageEl.textContent = `All of ${possessive(enemy.name)} ships are sunk. Refresh the page to play again.`;
+    }, playShot(targetBoardEl, shot));
     return;
   }
 
   phase = "fired";
   render();
-  passBtn.textContent = `Pass to ${enemy.name}`;
-  passBtn.hidden = false;
+  // The board is locked now; show the Pass button once the animation has finished.
+  setTimeout(() => {
+    passBtn.textContent = `Pass to ${enemy.name}`;
+    passBtn.hidden = false;
+  }, playShot(targetBoardEl, shot));
 }
 
 readyBtn.addEventListener("click", () => {

@@ -1,6 +1,6 @@
 # Explosion Animation: Design
 
-Status: proposed, not built yet.
+Status: built (Milestone 5).
 
 ## Goal
 Every shot gets a short animation in the shooting team's colors. The player who fires sees it on **Enemy waters**. After the device is passed, the other player sees the same shot play on **Your fleet**, so they learn what happened to them.
@@ -21,7 +21,7 @@ Team colors: sparks alternate between the shooter's primary and secondary colors
 - A new `playShotEffect(boardEl, r, c, result, shooterTeam)` finds the square, adds a temporary `.fx` child made of a few `<span>` pieces (flash, sparks, smoke), and sets `--blast-1` / `--blast-2` on it from the shooter's team. Team colors go on the effect itself because Enemy waters is colored for the *enemy* team.
 - Squares normally have `overflow: hidden`. While an effect plays, the square gets an `.exploding` class that sets `overflow: visible`, `position: relative` and a higher `z-index`, so sparks can fly over the neighboring squares.
 - All motion is CSS `@keyframes` (transform and opacity only, so it stays smooth on phones). Each spark's direction comes from a `--angle` custom property.
-- The `.fx` element removes itself on `animationend`. A timer removes it as a backup.
+- A timer removes the `.fx` element once its animation has finished.
 
 ### When it plays
 1. **When firing** (`fire()`): after `render()`, play the effect on Enemy waters. The **Pass to …** button appears only once the animation finishes, so the device isn't handed over mid-blast. The board is already locked (`phase = "fired"`), so a second shot can't get in.

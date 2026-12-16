@@ -32,3 +32,11 @@ Every milestone ends with something you can open in a browser (`index.html`) and
 - [x] Ships can't overlap or go off the board
 - [x] Shuffle button places ships randomly instead
 - [x] **Test:** place ships by hand, try an invalid spot, use shuffle, then play a full game
+
+## Milestone 5: Shot animations
+- [x] A miss shows a water splash, a hit shows a blast with sparks in the shooting team's colors, and a sinking shot blasts the whole ship and shakes the board
+- [x] The **Pass to …** button appears only after the animation finishes
+- [x] After the hand-off, the same shot replays once on the other player's own fleet
+- [x] The winner is announced after the final blast
+- [x] With reduced motion turned on, the square just fades into its result
+- [ ] **Test:** fire a miss, a hit and a sinking shot, pass the device and watch the replay, try a dark and a blue team, turn on reduced motion, and play to a win on a phone-sized screen
